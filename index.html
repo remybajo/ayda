@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tableau de bord electoral - Ayda HADIZADEH</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --ayda: #2563eb;
+  --ayda-light: #dbeafe;
+  --rn: #1e293b;
+  --rn-light: #e2e8f0;
+  --green: #059669;
+  --red: #dc2626;
+  --orange: #d97706;
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --text: #1e293b;
+  --muted: #64748b;
+  --border: #e2e8f0;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+.container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+header { background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); color: white; padding: 32px 0; margin-bottom: 24px; }
+header .container { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+header h1 { font-size: 28px; font-weight: 700; }
+header .subtitle { opacity: 0.85; font-size: 15px; }
+.badge { display: inline-block; background: rgba(255,255,255,0.2); border-radius: 20px; padding: 4px 14px; font-size: 13px; font-weight: 600; }
+.badge.win { background: #059669; }
+
+/* KPI Cards */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.kpi { background: var(--card); border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-left: 4px solid var(--ayda); }
+.kpi.alert { border-left-color: var(--orange); }
+.kpi.danger { border-left-color: var(--red); }
+.kpi.success { border-left-color: var(--green); }
+.kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+.kpi-value { font-size: 28px; font-weight: 700; }
+.kpi-detail { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.kpi-trend { font-size: 13px; font-weight: 600; }
+.kpi-trend.up { color: var(--green); }
+.kpi-trend.down { color: var(--red); }
+
+/* Sections */
+.section { margin-bottom: 32px; }
+.section-title { font-size: 20px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.section-title::before { content: ''; width: 4px; height: 24px; background: var(--ayda); border-radius: 2px; }
+
+/* Cards */
+.card { background: var(--card); border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+/* Table */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { background: #f1f5f9; padding: 10px 12px; text-align: left; font-weight: 600; position: sticky; top: 0; cursor: pointer; white-space: nowrap; }
+th:hover { background: #e2e8f0; }
+td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+tr:hover td { background: #f8fafc; }
+.bar-cell { position: relative; min-width: 120px; }
+.bar-inner { height: 22px; border-radius: 4px; display: flex; align-items: center; padding: 0 6px; font-size: 11px; font-weight: 600; color: white; }
+.bar-ayda { background: var(--ayda); }
+.bar-rn { background: var(--rn); }
+
+/* Heatmap */
+.heatmap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.heatmap-cell { border-radius: 8px; padding: 12px; text-align: center; transition: transform 0.15s; cursor: default; }
+.heatmap-cell:hover { transform: scale(1.05); }
+.heatmap-commune { font-size: 11px; font-weight: 600; margin-bottom: 4px; }
+.heatmap-value { font-size: 20px; font-weight: 700; }
+.heatmap-sub { font-size: 10px; opacity: 0.8; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; background: #f1f5f9; border-radius: 8px; padding: 4px; }
+.tab { padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; border: none; background: transparent; color: var(--muted); transition: all 0.2s; }
+.tab.active { background: white; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+
+/* Diagnostic boxes */
+.diagnostic { padding: 16px; border-radius: 8px; margin-bottom: 12px; }
+.diagnostic.force { background: #dcfce7; border-left: 4px solid var(--green); }
+.diagnostic.faiblesse { background: #fef2f2; border-left: 4px solid var(--red); }
+.diagnostic.vigilance { background: #fffbeb; border-left: 4px solid var(--orange); }
+.diagnostic h4 { font-size: 14px; margin-bottom: 6px; }
+.diagnostic p { font-size: 13px; color: var(--muted); }
+.diagnostic .communes { font-size: 12px; font-weight: 600; color: var(--text); margin-top: 4px; }
+
+canvas { max-height: 400px; }
+
+.legend-row { display: flex; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+<div class="container">
+  <div>
+    <h1>Tableau de bord electoral</h1>
+    <div class="subtitle">Ayda HADIZADEH (UG) - Canton Val-d'Oise - Analyse strategique pour la reelection 2027</div>
+  </div>
+  <div>
+    <span class="badge win">Elue au T2 : 59,5%</span>
+  </div>
+</div>
+</header>
+
+<div class="container">
+
+<!-- KPIs -->
+<div class="kpi-grid" id="kpis"></div>
+
+<!-- DIAGNOSTIC FORCES / FAIBLESSES -->
+<div class="section">
+  <h2 class="section-title">Diagnostic : forces et faiblesses du territoire</h2>
+  <div id="diagnostics"></div>
+</div>
+
+<!-- HEATMAP -->
+<div class="section">
+  <h2 class="section-title">Carte des communes - Score T2 Ayda (%)</h2>
+  <div class="card">
+    <div class="heatmap-grid" id="heatmap"></div>
+  </div>
+</div>
+
+<!-- CHARTS -->
+<div class="section">
+  <h2 class="section-title">Analyse comparative par commune</h2>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab(this,'chart1')">Score T2</button>
+    <button class="tab" onclick="switchTab(this,'chart2')">Evolution T1 → T2</button>
+    <button class="tab" onclick="switchTab(this,'chart3')">Participation</button>
+    <button class="tab" onclick="switchTab(this,'chart4')">Reserves de voix</button>
+  </div>
+  <div class="card">
+    <div id="chart1"><canvas id="canvasScore"></canvas></div>
+    <div id="chart2" style="display:none"><canvas id="canvasEvolution"></canvas></div>
+    <div id="chart3" style="display:none"><canvas id="canvasParticipation"></canvas></div>
+    <div id="chart4" style="display:none"><canvas id="canvasReserves"></canvas></div>
+  </div>
+</div>
+
+<!-- TRANSFER T1->T2 -->
+<div class="section">
+  <h2 class="section-title">Transferts de voix T1 → T2</h2>
+  <div class="grid-2">
+    <div class="card">
+      <h3 style="font-size:15px;margin-bottom:12px;">Report global vers Ayda au T2</h3>
+      <canvas id="canvasTransfer"></canvas>
+    </div>
+    <div class="card">
+      <h3 style="font-size:15px;margin-bottom:12px;">Potentiel de mobilisation</h3>
+      <canvas id="canvasMobilisation"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ENJEUX REELECTION -->
+<div class="section">
+  <h2 class="section-title">Enjeux cles pour la reelection 2027</h2>
+  <div class="grid-3" id="enjeux"></div>
+</div>
+
+<!-- TABLE DETAILLEE -->
+<div class="section">
+  <h2 class="section-title">Donnees detaillees par commune</h2>
+  <div class="card table-wrap">
+    <table id="mainTable">
+      <thead>
+        <tr>
+          <th onclick="sortTable(0)">Commune</th>
+          <th onclick="sortTable(1)">Inscrits</th>
+          <th onclick="sortTable(2)">Participation</th>
+          <th onclick="sortTable(3)">Ayda T2 %</th>
+          <th onclick="sortTable(4)">RN T2 %</th>
+          <th onclick="sortTable(5)">Ecart</th>
+          <th onclick="sortTable(6)">Ayda T1 %</th>
+          <th onclick="sortTable(7)">Gain T1→T2</th>
+          <th onclick="sortTable(8)">B/N %</th>
+          <th>Barre</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+</div>
+
+<script>
+const DATA = {"totals": {"inscrits_t2": 78796, "votants_t2": 51986, "exprimes_t2": 47623, "voix_ayda_t2": 28342, "voix_rn_t2": 19281, "participation_t2": 65.98, "pct_ayda_t2": 59.51, "pct_rn_t2": 40.49, "inscrits_t1": 78167, "votants_t1": 52205, "exprimes_t1": 50975, "voix_ayda_t1": 17125, "voix_rn_t1": 15355, "participation_t1": 66.79, "pct_ayda_t1": 33.59, "pct_rn_t1": 30.12, "blancs_nuls_t2": 4363}, "communes": [{"commune": "Cergy", "inscrits": 8708, "votants": 5591, "exprimes": 5236, "voix_ayda": 4083, "voix_rn": 1153, "pct_ayda": 77.98, "pct_rn": 22.02, "participation": 64.21, "abstention": 35.79, "ecart": 55.96, "pct_blancs_nuls": 6.35, "pct_ayda_t1": 53.11, "pct_rn_t1": 16.3, "pct_ens_t1": 21.96, "pct_lr_t1": 4.79, "gain_ayda": 24.87, "gain_rn": 5.72, "delta_participation": -1.82, "reserve_gauche_t1": 53.92, "reserve_droite_t1": 21.98, "nb_bureaux": 10, "voix_ayda_t1": 2991, "voix_rn_t1": 918, "voix_ens_t1": 1237, "voix_lr_t1": 270}, {"commune": "Saint-Ouen-l'Aumône", "inscrits": 13320, "votants": 8111, "exprimes": 7625, "voix_ayda": 5461, "voix_rn": 2164, "pct_ayda": 71.62, "pct_rn": 28.38, "participation": 60.89, "abstention": 39.11, "ecart": 43.24, "pct_blancs_nuls": 5.99, "pct_ayda_t1": 48.16, "pct_rn_t1": 23.17, "pct_ens_t1": 19.79, "pct_lr_t1": 4.62, "gain_ayda": 23.46, "gain_rn": 5.21, "delta_participation": -0.26, "reserve_gauche_t1": 49.1, "reserve_droite_t1": 28.53, "nb_bureaux": 12, "voix_ayda_t1": 3833, "voix_rn_t1": 1844, "voix_ens_t1": 1575, "voix_lr_t1": 368}, {"commune": "Eragny", "inscrits": 11512, "votants": 7247, "exprimes": 6704, "voix_ayda": 4455, "voix_rn": 2249, "pct_ayda": 66.45, "pct_rn": 33.55, "participation": 62.95, "abstention": 37.05, "ecart": 32.91, "pct_blancs_nuls": 7.49, "pct_ayda_t1": 37.47, "pct_rn_t1": 25.69, "pct_ens_t1": 24.48, "pct_lr_t1": 7.44, "gain_ayda": 28.98, "gain_rn": 7.86, "delta_participation": 0.21, "reserve_gauche_t1": 38.44, "reserve_droite_t1": 34.1, "nb_bureaux": 10, "voix_ayda_t1": 2639, "voix_rn_t1": 1809, "voix_ens_t1": 1724, "voix_lr_t1": 524}, {"commune": "Neuville-sur-Oise", "inscrits": 1223, "votants": 916, "exprimes": 821, "voix_ayda": 519, "voix_rn": 302, "pct_ayda": 63.22, "pct_rn": 36.78, "participation": 74.9, "abstention": 25.1, "ecart": 26.43, "pct_blancs_nuls": 10.37, "pct_ayda_t1": 28.32, "pct_rn_t1": 22.11, "pct_ens_t1": 31.37, "pct_lr_t1": 13.62, "gain_ayda": 34.89, "gain_rn": 14.67, "delta_participation": -1.64, "reserve_gauche_t1": 28.43, "reserve_droite_t1": 37.04, "nb_bureaux": 1, "voix_ayda_t1": 260, "voix_rn_t1": 203, "voix_ens_t1": 288, "voix_lr_t1": 125}, {"commune": "Méry-sur-Oise", "inscrits": 6589, "votants": 4298, "exprimes": 3927, "voix_ayda": 2170, "voix_rn": 1757, "pct_ayda": 55.26, "pct_rn": 44.74, "participation": 65.23, "abstention": 34.77, "ecart": 10.52, "pct_blancs_nuls": 8.63, "pct_ayda_t1": 29.69, "pct_rn_t1": 33.85, "pct_ens_t1": 25.88, "pct_lr_t1": 6.45, "gain_ayda": 25.57, "gain_rn": 10.9, "delta_participation": -0.67, "reserve_gauche_t1": 30.35, "reserve_droite_t1": 40.82, "nb_bureaux": 7, "voix_ayda_t1": 1256, "voix_rn_t1": 1432, "voix_ens_t1": 1095, "voix_lr_t1": 273}, {"commune": "Parmain", "inscrits": 4325, "votants": 2959, "exprimes": 2677, "voix_ayda": 1437, "voix_rn": 1240, "pct_ayda": 53.68, "pct_rn": 46.32, "participation": 68.42, "abstention": 31.58, "ecart": 7.36, "pct_blancs_nuls": 9.53, "pct_ayda_t1": 26.84, "pct_rn_t1": 33.95, "pct_ens_t1": 28.21, "pct_lr_t1": 5.91, "gain_ayda": 26.84, "gain_rn": 12.37, "delta_participation": -1.01, "reserve_gauche_t1": 27.56, "reserve_droite_t1": 41.22, "nb_bureaux": 4, "voix_ayda_t1": 786, "voix_rn_t1": 994, "voix_ens_t1": 826, "voix_lr_t1": 173}, {"commune": "Montsoult", "inscrits": 2646, "votants": 1825, "exprimes": 1681, "voix_ayda": 890, "voix_rn": 791, "pct_ayda": 52.94, "pct_rn": 47.06, "participation": 68.97, "abstention": 31.03, "ecart": 5.89, "pct_blancs_nuls": 7.89, "pct_ayda_t1": 29.37, "pct_rn_t1": 35.34, "pct_ens_t1": 24.56, "pct_lr_t1": 5.03, "gain_ayda": 23.58, "gain_rn": 11.71, "delta_participation": -1.1, "reserve_gauche_t1": 30.37, "reserve_droite_t1": 41.76, "nb_bureaux": 2, "voix_ayda_t1": 531, "voix_rn_t1": 639, "voix_ens_t1": 444, "voix_lr_t1": 91}, {"commune": "Mériel", "inscrits": 3743, "votants": 2528, "exprimes": 2294, "voix_ayda": 1214, "voix_rn": 1080, "pct_ayda": 52.92, "pct_rn": 47.08, "participation": 67.54, "abstention": 32.46, "ecart": 5.84, "pct_blancs_nuls": 9.26, "pct_ayda_t1": 27.37, "pct_rn_t1": 35.3, "pct_ens_t1": 26.58, "pct_lr_t1": 5.39, "gain_ayda": 25.55, "gain_rn": 11.78, "delta_participation": -1.44, "reserve_gauche_t1": 28.0, "reserve_droite_t1": 41.97, "nb_bureaux": 4, "voix_ayda_t1": 690, "voix_rn_t1": 890, "voix_ens_t1": 670, "voix_lr_t1": 136}, {"commune": "Presles", "inscrits": 2801, "votants": 1966, "exprimes": 1771, "voix_ayda": 935, "voix_rn": 836, "pct_ayda": 52.8, "pct_rn": 47.2, "participation": 70.19, "abstention": 29.81, "ecart": 5.59, "pct_blancs_nuls": 9.92, "pct_ayda_t1": 26.15, "pct_rn_t1": 34.32, "pct_ens_t1": 28.78, "pct_lr_t1": 6.04, "gain_ayda": 26.64, "gain_rn": 12.88, "delta_participation": -3.39, "reserve_gauche_t1": 27.39, "reserve_droite_t1": 41.21, "nb_bureaux": 4, "voix_ayda_t1": 528, "voix_rn_t1": 693, "voix_ens_t1": 581, "voix_lr_t1": 122}, {"commune": "Nerville-la-Forêt", "inscrits": 469, "votants": 333, "exprimes": 298, "voix_ayda": 155, "voix_rn": 143, "pct_ayda": 52.01, "pct_rn": 47.99, "participation": 71.0, "abstention": 29.0, "ecart": 4.03, "pct_blancs_nuls": 10.51, "pct_ayda_t1": 23.17, "pct_rn_t1": 35.06, "pct_ens_t1": 30.18, "pct_lr_t1": 7.93, "gain_ayda": 28.84, "gain_rn": 12.93, "delta_participation": -0.64, "reserve_gauche_t1": 23.48, "reserve_droite_t1": 43.29, "nb_bureaux": 1, "voix_ayda_t1": 76, "voix_rn_t1": 115, "voix_ens_t1": 99, "voix_lr_t1": 26}, {"commune": "L'Isle-Adam", "inscrits": 8890, "votants": 6296, "exprimes": 5601, "voix_ayda": 2882, "voix_rn": 2719, "pct_ayda": 51.46, "pct_rn": 48.54, "participation": 70.82, "abstention": 29.18, "ecart": 2.91, "pct_blancs_nuls": 11.04, "pct_ayda_t1": 20.38, "pct_rn_t1": 31.69, "pct_ens_t1": 33.49, "pct_lr_t1": 9.46, "gain_ayda": 31.08, "gain_rn": 16.86, "delta_participation": -1.26, "reserve_gauche_t1": 21.16, "reserve_droite_t1": 42.74, "nb_bureaux": 10, "voix_ayda_t1": 1278, "voix_rn_t1": 1987, "voix_ens_t1": 2100, "voix_lr_t1": 593}, {"commune": "Baillet-en-France", "inscrits": 1546, "votants": 1043, "exprimes": 918, "voix_ayda": 467, "voix_rn": 451, "pct_ayda": 50.87, "pct_rn": 49.13, "participation": 67.46, "abstention": 32.54, "ecart": 1.74, "pct_blancs_nuls": 11.98, "pct_ayda_t1": 26.07, "pct_rn_t1": 37.35, "pct_ens_t1": 26.65, "pct_lr_t1": 5.54, "gain_ayda": 24.8, "gain_rn": 11.77, "delta_participation": -1.42, "reserve_gauche_t1": 26.95, "reserve_droite_t1": 44.07, "nb_bureaux": 1, "voix_ayda_t1": 268, "voix_rn_t1": 384, "voix_ens_t1": 274, "voix_lr_t1": 57}, {"commune": "Saint-Martin-du-Tertre", "inscrits": 1830, "votants": 1073, "exprimes": 978, "voix_ayda": 481, "voix_rn": 497, "pct_ayda": 49.18, "pct_rn": 50.82, "participation": 58.63, "abstention": 41.37, "ecart": -1.64, "pct_blancs_nuls": 8.85, "pct_ayda_t1": 27.37, "pct_rn_t1": 39.08, "pct_ens_t1": 20.9, "pct_lr_t1": 6.47, "gain_ayda": 21.82, "gain_rn": 11.74, "delta_participation": -1.75, "reserve_gauche_t1": 28.68, "reserve_droite_t1": 46.58, "nb_bureaux": 2, "voix_ayda_t1": 292, "voix_rn_t1": 417, "voix_ens_t1": 223, "voix_lr_t1": 69}, {"commune": "Maffliers", "inscrits": 1243, "votants": 852, "exprimes": 768, "voix_ayda": 365, "voix_rn": 403, "pct_ayda": 47.53, "pct_rn": 52.47, "participation": 68.54, "abstention": 31.46, "ecart": -4.95, "pct_blancs_nuls": 9.86, "pct_ayda_t1": 29.4, "pct_rn_t1": 40.24, "pct_ens_t1": 20.95, "pct_lr_t1": 5.12, "gain_ayda": 18.12, "gain_rn": 12.24, "delta_participation": -1.29, "reserve_gauche_t1": 29.88, "reserve_droite_t1": 46.79, "nb_bureaux": 1, "voix_ayda_t1": 247, "voix_rn_t1": 338, "voix_ens_t1": 176, "voix_lr_t1": 43}, {"commune": "Villiers-Adam", "inscrits": 614, "votants": 467, "exprimes": 423, "voix_ayda": 201, "voix_rn": 222, "pct_ayda": 47.52, "pct_rn": 52.48, "participation": 76.06, "abstention": 23.94, "ecart": -4.96, "pct_blancs_nuls": 9.42, "pct_ayda_t1": 0.0, "pct_rn_t1": 0.0, "pct_ens_t1": 0.0, "pct_lr_t1": 0.0, "gain_ayda": 0.0, "gain_rn": 0.0, "delta_participation": 0.0, "reserve_gauche_t1": 0.0, "reserve_droite_t1": 0.0, "nb_bureaux": 1, "voix_ayda_t1": 0, "voix_rn_t1": 0, "voix_ens_t1": 0, "voix_lr_t1": 0}, {"commune": "Viarmes", "inscrits": 4064, "votants": 2729, "exprimes": 2488, "voix_ayda": 1152, "voix_rn": 1336, "pct_ayda": 46.3, "pct_rn": 53.7, "participation": 67.15, "abstention": 32.85, "ecart": -7.4, "pct_blancs_nuls": 8.83, "pct_ayda_t1": 22.87, "pct_rn_t1": 41.53, "pct_ens_t1": 25.75, "pct_lr_t1": 4.37, "gain_ayda": 23.43, "gain_rn": 12.17, "delta_participation": -0.3, "reserve_gauche_t1": 24.22, "reserve_droite_t1": 46.94, "nb_bureaux": 3, "voix_ayda_t1": 613, "voix_rn_t1": 1113, "voix_ens_t1": 690, "voix_lr_t1": 117}, {"commune": "Asnières-sur-Oise", "inscrits": 2129, "votants": 1559, "exprimes": 1429, "voix_ayda": 648, "voix_rn": 781, "pct_ayda": 45.35, "pct_rn": 54.65, "participation": 73.23, "abstention": 26.77, "ecart": -9.31, "pct_blancs_nuls": 8.34, "pct_ayda_t1": 24.52, "pct_rn_t1": 41.88, "pct_ens_t1": 23.27, "pct_lr_t1": 5.06, "gain_ayda": 20.82, "gain_rn": 12.77, "delta_participation": -0.01, "reserve_gauche_t1": 25.44, "reserve_droite_t1": 47.99, "nb_bureaux": 3, "voix_ayda_t1": 373, "voix_rn_t1": 637, "voix_ens_t1": 354, "voix_lr_t1": 77}, {"commune": "Seugy", "inscrits": 772, "votants": 543, "exprimes": 486, "voix_ayda": 220, "voix_rn": 266, "pct_ayda": 45.27, "pct_rn": 54.73, "participation": 70.34, "abstention": 29.66, "ecart": -9.47, "pct_blancs_nuls": 10.5, "pct_ayda_t1": 19.13, "pct_rn_t1": 39.17, "pct_ens_t1": 31.23, "pct_lr_t1": 5.6, "gain_ayda": 26.13, "gain_rn": 15.56, "delta_participation": -3.24, "reserve_gauche_t1": 20.22, "reserve_droite_t1": 45.67, "nb_bureaux": 1, "voix_ayda_t1": 106, "voix_rn_t1": 217, "voix_ens_t1": 173, "voix_lr_t1": 31}, {"commune": "Noisy-sur-Oise", "inscrits": 417, "votants": 300, "exprimes": 280, "voix_ayda": 126, "voix_rn": 154, "pct_ayda": 45.0, "pct_rn": 55.0, "participation": 71.94, "abstention": 28.06, "ecart": -10.0, "pct_blancs_nuls": 6.67, "pct_ayda_t1": 19.54, "pct_rn_t1": 43.71, "pct_ens_t1": 28.48, "pct_lr_t1": 3.64, "gain_ayda": 25.46, "gain_rn": 11.29, "delta_participation": -1.2, "reserve_gauche_t1": 20.2, "reserve_droite_t1": 48.34, "nb_bureaux": 1, "voix_ayda_t1": 59, "voix_rn_t1": 132, "voix_ens_t1": 86, "voix_lr_t1": 11}, {"commune": "Villaines-sous-Bois", "inscrits": 549, "votants": 397, "exprimes": 357, "voix_ayda": 141, "voix_rn": 216, "pct_ayda": 39.5, "pct_rn": 60.5, "participation": 72.31, "abstention": 27.69, "ecart": -21.01, "pct_blancs_nuls": 10.08, "pct_ayda_t1": 20.1, "pct_rn_t1": 42.04, "pct_ens_t1": 24.8, "pct_lr_t1": 6.53, "gain_ayda": 19.39, "gain_rn": 18.47, "delta_participation": 0.18, "reserve_gauche_t1": 22.19, "reserve_droite_t1": 49.87, "nb_bureaux": 1, "voix_ayda_t1": 77, "voix_rn_t1": 161, "voix_ens_t1": 95, "voix_lr_t1": 25}, {"commune": "Belloy-en-France", "inscrits": 1406, "votants": 953, "exprimes": 861, "voix_ayda": 340, "voix_rn": 521, "pct_ayda": 39.49, "pct_rn": 60.51, "participation": 67.78, "abstention": 32.22, "ecart": -21.02, "pct_blancs_nuls": 9.65, "pct_ayda_t1": 23.57, "pct_rn_t1": 45.86, "pct_ens_t1": 20.17, "pct_lr_t1": 5.31, "gain_ayda": 15.92, "gain_rn": 14.65, "delta_participation": -1.09, "reserve_gauche_t1": 24.63, "reserve_droite_t1": 51.91, "nb_bureaux": 1, "voix_ayda_t1": 222, "voix_rn_t1": 432, "voix_ens_t1": 190, "voix_lr_t1": 50}]};
+
+const communes = DATA.communes;
+const T = DATA.totals;
+
+// KPIs
+document.getElementById('kpis').innerHTML = `
+  <div class="kpi success">
+    <div class="kpi-label">Score Ayda T2</div>
+    <div class="kpi-value">${T.pct_ayda_t2}%</div>
+    <div class="kpi-detail">${T.voix_ayda_t2.toLocaleString('fr')} voix sur ${T.exprimes_t2.toLocaleString('fr')} exprimes</div>
+    <div class="kpi-trend up">+${(T.pct_ayda_t2 - T.pct_ayda_t1).toFixed(1)} pts vs T1</div>
+  </div>
+  <div class="kpi danger">
+    <div class="kpi-label">Score RN T2</div>
+    <div class="kpi-value">${T.pct_rn_t2}%</div>
+    <div class="kpi-detail">${T.voix_rn_t2.toLocaleString('fr')} voix</div>
+    <div class="kpi-trend up">+${(T.pct_rn_t2 - T.pct_rn_t1).toFixed(1)} pts vs T1</div>
+  </div>
+  <div class="kpi alert">
+    <div class="kpi-label">Participation T2</div>
+    <div class="kpi-value">${T.participation_t2}%</div>
+    <div class="kpi-detail">${T.votants_t2.toLocaleString('fr')} / ${T.inscrits_t2.toLocaleString('fr')} inscrits</div>
+    <div class="kpi-trend down">${(T.participation_t2 - T.participation_t1).toFixed(1)} pts vs T1</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Avance en voix</div>
+    <div class="kpi-value">${(T.voix_ayda_t2 - T.voix_rn_t2).toLocaleString('fr')}</div>
+    <div class="kpi-detail">Ecart de ${(T.pct_ayda_t2 - T.pct_rn_t2).toFixed(1)} points</div>
+  </div>
+  <div class="kpi alert">
+    <div class="kpi-label">Blancs & Nuls T2</div>
+    <div class="kpi-value">${T.blancs_nuls_t2.toLocaleString('fr')}</div>
+    <div class="kpi-detail">${(T.blancs_nuls_t2/T.votants_t2*100).toFixed(1)}% des votants</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Communes</div>
+    <div class="kpi-value">${communes.length}</div>
+    <div class="kpi-detail">${communes.filter(c=>c.pct_ayda>50).length} gagnees, ${communes.filter(c=>c.pct_ayda<=50).length} perdues</div>
+  </div>
+`;
+
+// DIAGNOSTICS
+const forces = communes.filter(c => c.pct_ayda >= 60);
+const confortables = communes.filter(c => c.pct_ayda >= 50 && c.pct_ayda < 60);
+const serrees = communes.filter(c => c.pct_ayda >= 45 && c.pct_ayda < 50);
+const perdues = communes.filter(c => c.pct_ayda < 45);
+const faiblePart = communes.filter(c => c.participation < 65).sort((a,b) => a.participation - b.participation);
+const fortBN = communes.filter(c => c.pct_blancs_nuls > 8);
+
+let diagHTML = '';
+diagHTML += `<div class="diagnostic force"><h4>Bastions (>60% T2) - ${forces.length} communes</h4>
+  <p>Communes ou Ayda dispose d'une avance tres confortable. Ce sont les reservoirs de voix et les bases de campagne.</p>
+  <div class="communes">${forces.map(c => `${c.commune} (${c.pct_ayda}%)`).join(', ')}</div></div>`;
+
+diagHTML += `<div class="diagnostic force"><h4>Communes confortables (50-60% T2) - ${confortables.length} communes</h4>
+  <p>Victoire acquise mais a consolider. La mobilisation y est cruciale pour ne pas les perdre.</p>
+  <div class="communes">${confortables.map(c => `${c.commune} (${c.pct_ayda}%)`).join(', ')}</div></div>`;
+
+diagHTML += `<div class="diagnostic vigilance"><h4>Communes serrees (45-50% T2) - ${serrees.length} communes, ${serrees.reduce((s,c)=>s+c.inscrits,0).toLocaleString('fr')} inscrits</h4>
+  <p>Communes perdues de peu au T2. Ce sont les cibles prioritaires pour la reelection : quelques points de plus suffisent a les faire basculer.</p>
+  <div class="communes">${serrees.map(c => `${c.commune} (${c.pct_ayda}%, ecart ${c.ecart > 0 ? '+' : ''}${c.ecart}pts)`).join(', ')}</div></div>`;
+
+diagHTML += `<div class="diagnostic faiblesse"><h4>Communes defavorables (<45% T2) - ${perdues.length} communes</h4>
+  <p>Forte avance du RN. Travail de terrain necessaire, mais le rapport cout/benefice est plus faible qu'ailleurs.</p>
+  <div class="communes">${perdues.map(c => `${c.commune} (${c.pct_ayda}%)`).join(', ')}</div></div>`;
+
+if (faiblePart.length > 0) {
+  diagHTML += `<div class="diagnostic vigilance"><h4>Participation faible (<65%) - ${faiblePart.length} communes</h4>
+  <p>La sous-mobilisation peut cacher un reservoir de voix. Identifier si les abstentionnistes sont favorables ou non.</p>
+  <div class="communes">${faiblePart.map(c => `${c.commune} (${c.participation}%)`).join(', ')}</div></div>`;
+}
+
+if (fortBN.length > 0) {
+  diagHTML += `<div class="diagnostic vigilance"><h4>Fort taux de blancs/nuls (>8%) - ${fortBN.length} communes</h4>
+  <p>Signal de defiance. Electeurs mobilises mais insatisfaits : une campagne de proximite peut les convertir.</p>
+  <div class="communes">${fortBN.map(c => `${c.commune} (${c.pct_blancs_nuls}%)`).join(', ')}</div></div>`;
+}
+
+document.getElementById('diagnostics').innerHTML = diagHTML;
+
+// HEATMAP
+const hmDiv = document.getElementById('heatmap');
+const sorted = [...communes].sort((a,b) => b.pct_ayda - a.pct_ayda);
+sorted.forEach(c => {
+  const pct = c.pct_ayda;
+  let bg, fg;
+  if (pct >= 70) { bg = '#1e40af'; fg = 'white'; }
+  else if (pct >= 60) { bg = '#3b82f6'; fg = 'white'; }
+  else if (pct >= 55) { bg = '#60a5fa'; fg = 'white'; }
+  else if (pct >= 50) { bg = '#93c5fd'; fg = '#1e293b'; }
+  else if (pct >= 45) { bg = '#fca5a5'; fg = '#1e293b'; }
+  else if (pct >= 40) { bg = '#f87171'; fg = 'white'; }
+  else { bg = '#dc2626'; fg = 'white'; }
+
+  hmDiv.innerHTML += `<div class="heatmap-cell" style="background:${bg};color:${fg}">
+    <div class="heatmap-commune">${c.commune}</div>
+    <div class="heatmap-value">${pct}%</div>
+    <div class="heatmap-sub">${c.ecart > 0 ? '+' : ''}${c.ecart}pts</div>
+  </div>`;
+});
+
+// CHARTS
+const labels = sorted.map(c => c.commune);
+const chartColors = sorted.map(c => c.pct_ayda >= 50 ? '#2563eb' : '#dc2626');
+
+// Chart 1: Score T2
+new Chart(document.getElementById('canvasScore'), {
+  type: 'bar',
+  data: {
+    labels,
+    datasets: [
+      { label: 'Ayda T2 %', data: sorted.map(c => c.pct_ayda), backgroundColor: chartColors, borderRadius: 4 },
+    ]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      annotation: {}
+    },
+    scales: {
+      x: { min: 0, max: 100, ticks: { callback: v => v + '%' } }
+    }
+  }
+});
+
+// Chart 2: Evolution T1->T2
+const sortedByGain = [...communes].sort((a,b) => b.gain_ayda - a.gain_ayda);
+new Chart(document.getElementById('canvasEvolution'), {
+  type: 'bar',
+  data: {
+    labels: sortedByGain.map(c => c.commune),
+    datasets: [
+      { label: 'Ayda T1 %', data: sortedByGain.map(c => c.pct_ayda_t1), backgroundColor: '#93c5fd', borderRadius: 4 },
+      { label: 'Gain T1→T2', data: sortedByGain.map(c => c.gain_ayda), backgroundColor: '#2563eb', borderRadius: 4 },
+    ]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    scales: { x: { stacked: true, ticks: { callback: v => v + '%' } }, y: { stacked: true } },
+    plugins: { tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw.toFixed(1)}%` } } }
+  }
+});
+
+// Chart 3: Participation
+const sortedByPart = [...communes].sort((a,b) => b.participation - a.participation);
+new Chart(document.getElementById('canvasParticipation'), {
+  type: 'bar',
+  data: {
+    labels: sortedByPart.map(c => c.commune),
+    datasets: [
+      { label: 'Participation T2', data: sortedByPart.map(c => c.participation), backgroundColor: sortedByPart.map(c => c.participation < 65 ? '#d97706' : '#059669'), borderRadius: 4 },
+    ]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: { x: { min: 50, max: 85, ticks: { callback: v => v + '%' } } }
+  }
+});
+
+// Chart 4: Reserves T1
+const sortedByRes = [...communes].filter(c => c.reserve_gauche_t1 > 0).sort((a,b) => b.reserve_gauche_t1 - a.reserve_gauche_t1);
+new Chart(document.getElementById('canvasReserves'), {
+  type: 'bar',
+  data: {
+    labels: sortedByRes.map(c => c.commune),
+    datasets: [
+      { label: 'Reserve gauche T1', data: sortedByRes.map(c => c.reserve_gauche_t1), backgroundColor: '#2563eb', borderRadius: 4 },
+      { label: 'Reserve droite T1', data: sortedByRes.map(c => c.reserve_droite_t1), backgroundColor: '#1e293b', borderRadius: 4 },
+    ]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    scales: { x: { ticks: { callback: v => v + '%' } } },
+    plugins: { tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw.toFixed(1)}%` } } }
+  }
+});
+
+// Transfer chart (doughnut)
+const voixGaucheT1 = T.voix_ayda_t1;
+const voixENS_T1 = communes.reduce((s,c) => s + c.voix_ens_t1, 0);
+const voixLR_T1 = communes.reduce((s,c) => s + c.voix_lr_t1, 0);
+const voixRN_T1 = T.voix_rn_t1;
+const gainAyda = T.voix_ayda_t2 - T.voix_ayda_t1;
+
+new Chart(document.getElementById('canvasTransfer'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Voix Ayda T1', 'Nouveaux electeurs T2', 'Non transferes (abstention/B/N)'],
+    datasets: [{
+      data: [T.voix_ayda_t1, gainAyda, T.votants_t2 - T.voix_ayda_t2 - T.voix_rn_t2 + (T.voix_rn_t2 - T.voix_rn_t1)],
+      backgroundColor: ['#2563eb', '#60a5fa', '#e2e8f0'],
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { position: 'bottom' },
+      tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.raw.toLocaleString('fr')} voix` } }
+    }
+  }
+});
+
+// Mobilisation chart
+const absT2 = T.inscrits_t2 - T.votants_t2;
+new Chart(document.getElementById('canvasMobilisation'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Votants Ayda', 'Votants RN', 'Blancs/Nuls', 'Abstentionnistes'],
+    datasets: [{
+      data: [T.voix_ayda_t2, T.voix_rn_t2, T.blancs_nuls_t2, absT2],
+      backgroundColor: ['#2563eb', '#1e293b', '#94a3b8', '#e2e8f0'],
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { position: 'bottom' },
+      tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.raw.toLocaleString('fr')} (${(ctx.raw/T.inscrits_t2*100).toFixed(1)}%)` } }
+    }
+  }
+});
+
+// ENJEUX
+const enjeuxDiv = document.getElementById('enjeux');
+const communesBascule = serrees;
+const voixManquantes = communesBascule.reduce((s,c) => s + Math.ceil((c.voix_rn - c.voix_ayda) / 2) + 1, 0);
+const potAbstention = absT2;
+
+enjeuxDiv.innerHTML = `
+  <div class="card" style="border-top:3px solid var(--red)">
+    <h3 style="font-size:15px;margin-bottom:8px;">Communes a reconquerir</h3>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:8px;">
+      ${serrees.length + perdues.length} communes perdues (${(serrees.length + perdues.length)} / ${communes.length}).
+      Les ${serrees.length} communes serrees representent <strong>${serrees.reduce((s,c)=>s+c.inscrits,0).toLocaleString('fr')} inscrits</strong>.
+    </p>
+    <p style="font-size:13px;">Il faut environ <strong>${voixManquantes} voix supplementaires</strong> pour faire basculer les communes serrees.</p>
+  </div>
+  <div class="card" style="border-top:3px solid var(--orange)">
+    <h3 style="font-size:15px;margin-bottom:8px;">Mobilisation des abstentionnistes</h3>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:8px;">
+      <strong>${potAbstention.toLocaleString('fr')} abstentionnistes</strong> au T2 (${(100-T.participation_t2).toFixed(1)}% des inscrits).
+    </p>
+    <p style="font-size:13px;">Cible prioritaire : <strong>${faiblePart.map(c=>c.commune).join(', ')}</strong> ou la participation est la plus faible.</p>
+  </div>
+  <div class="card" style="border-top:3px solid var(--green)">
+    <h3 style="font-size:15px;margin-bottom:8px;">Consolider les bastions</h3>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:8px;">
+      ${forces.length} bastions (>60%) representent <strong>${forces.reduce((s,c)=>s+c.voix_ayda,0).toLocaleString('fr')} voix</strong>,
+      soit ${(forces.reduce((s,c)=>s+c.voix_ayda,0)/T.voix_ayda_t2*100).toFixed(0)}% du total.
+    </p>
+    <p style="font-size:13px;">Maintenir la participation dans <strong>Cergy, Saint-Ouen-l'Aumone, Eragny</strong> est vital : une baisse de 5pts = ~${Math.round(forces.reduce((s,c)=>s+c.inscrits,0)*0.05*0.6)} voix perdues.</p>
+  </div>
+`;
+
+// TABLE
+const tbody = document.getElementById('tableBody');
+function renderTable(data) {
+  tbody.innerHTML = data.map(c => {
+    const ecartClass = c.ecart > 0 ? 'up' : 'down';
+    const gainClass = c.gain_ayda > 25 ? 'up' : '';
+    const barW = Math.max(c.pct_ayda, 5);
+    return `<tr>
+      <td><strong>${c.commune}</strong></td>
+      <td>${c.inscrits.toLocaleString('fr')}</td>
+      <td>${c.participation}%</td>
+      <td><strong>${c.pct_ayda}%</strong></td>
+      <td>${c.pct_rn}%</td>
+      <td class="kpi-trend ${ecartClass}">${c.ecart > 0 ? '+' : ''}${c.ecart}pts</td>
+      <td>${c.pct_ayda_t1}%</td>
+      <td class="kpi-trend ${gainClass}">+${c.gain_ayda}pts</td>
+      <td>${c.pct_blancs_nuls}%</td>
+      <td class="bar-cell">
+        <div style="display:flex;gap:1px;">
+          <div class="bar-inner bar-ayda" style="width:${barW}%">${c.pct_ayda}%</div>
+          <div class="bar-inner bar-rn" style="width:${100-barW}%">${c.pct_rn}%</div>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+renderTable(sorted);
+
+// Sort
+let sortCol = 3, sortAsc = false;
+function sortTable(col) {
+  if (sortCol === col) sortAsc = !sortAsc; else { sortCol = col; sortAsc = false; }
+  const keys = ['commune','inscrits','participation','pct_ayda','pct_rn','ecart','pct_ayda_t1','gain_ayda','pct_blancs_nuls'];
+  const key = keys[col];
+  const s = [...communes].sort((a,b) => {
+    const va = typeof a[key] === 'string' ? a[key] : +a[key];
+    const vb = typeof b[key] === 'string' ? b[key] : +b[key];
+    return sortAsc ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
+  });
+  renderTable(s);
+}
+
+// Tabs
+function switchTab(btn, id) {
+  btn.parentElement.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  ['chart1','chart2','chart3','chart4'].forEach(c => document.getElementById(c).style.display = c === id ? '' : 'none');
+}
+</script>
+</body>
+</html>
